@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block content %}
+<div class="page-head">
+  <h3>Одиниці виміру</h3>
+  {% if editing() %}{{ ui.modal_btn('unit-new', '+ Одиниця') }}{% endif %}
+</div>
+{% set kinds = {'count': 'кількість', 'mass': 'маса', 'volume': 'об’єм', 'length': 'довжина', 'area': 'площа', 'time': 'час'} %}
+<div class="card p-3">
+  <table class="table table-sm mb-0">
+    <thead><tr><th>Код</th><th>Назва</th><th>Вид</th><th class="num">Використано</th>{% if editing() and can('delete') %}<th></th>{% endif %}</tr></thead>
+    {% for u in rows %}
+    <tr><td><b>{{ u.code }}</b></td><td>{{ u.name }}</td><td class="small">{{ kinds.get(u.kind, u.kind) }}</td><td class="num">{{ u.used }}</td>
+      {% if editing() and can('delete') %}
+      <td class="text-end">{% if not u.used %}<form method="post" action="{{ url_for('units_delete', id=u.id) }}" class="inline" onsubmit="return confirm('Видалити одиницю?')">
+        <button class="btn btn-sm btn-link text-danger p-0">Видалити</button></form>{% endif %}</td>
+      {% endif %}</tr>
+    {% endfor %}
+  </table>
+</div>
+
+{% if editing() %}
+{% call ui.modal('unit-new', 'Нова одиниця виміру', url_for('units_add'), 'Додати') %}
+  <div class="row g-2">
+    <div class="col-4"><label class="form-label" for="u-code">Код</label>
+      <input id="u-code" name="code" class="form-control" placeholder="кг" required maxlength="10"></div>
+    <div class="col-8"><label class="form-label" for="u-name">Назва</label>
+      <input id="u-name" name="name" class="form-control" placeholder="кілограм" required></div>
+  </div>
+  <label class="form-label mt-2" for="u-kind">Вид</label>
+  <select id="u-kind" name="kind" class="form-select">
+    {% for k, l in kinds.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select>
+{% endcall %}
+{% endif %}
+{% endblock %}

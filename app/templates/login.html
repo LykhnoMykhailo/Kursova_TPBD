@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Вхід · Облік ресурсів{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-center pt-5">
+  <div class="card p-4" style="width: 100%; max-width: 380px">
+    <h4 class="mb-1">Облік ресурсів</h4>
+    <p class="text-muted small mb-3">Увійдіть, щоб продовжити.</p>
+    <form method="post">
+      <label class="form-label" for="username">Логін</label>
+      <input id="username" name="username" class="form-control mb-3" autocomplete="username" required autofocus>
+      <label class="form-label" for="password">Пароль</label>
+      <input id="password" name="password" type="password" class="form-control mb-3" autocomplete="current-password" required>
+      <button class="btn btn-primary w-100">Увійти</button>
+    </form>
+    <details class="mt-3 small text-muted">
+      <summary>Демо-акаунти</summary>
+      <table class="table table-sm mt-2 mb-0">
+        <tr><th>Логін</th><th>Роль</th></tr>
+        <tr><td>user</td><td>Користувач — збирання замовлень</td></tr>
+        <tr><td>deliver</td><td>Постачальник — надходження на склад</td></tr>
+        <tr><td>admin</td><td>Адміністратор — + рецепти, довідники</td></tr>
+        <tr><td>super</td><td>Суперадмін — + видалення, модулі, користувачі</td></tr>
+      </table>
+      <div class="mt-1">Пароль демо-акаунта: логін + «123».</div>
+    </details>
+  </div>
+</div>
+{% endblock %}

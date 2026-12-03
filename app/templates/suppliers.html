@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h3>Постачальники</h3>
+    <div class="small text-muted">Складність у пропозиції — наскільки важко дістати ресурс у цієї компанії. Кожна поставка приносить на склад партію з цією складністю.</div>
+  </div>
+  {% if editing() %}{{ ui.modal_btn('sup-new', '+ Постачальник') }}{% endif %}
+</div>
+{% if not rows %}<div class="card p-3 text-muted">Постачальників ще немає.</div>{% endif %}
+<div class="row g-3">
+  {% for s in rows %}
+  <div class="col-xl-6" id="s{{ s.id }}">
+    <div class="card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <h5 class="mb-0">{{ s.name }}</h5>
+          <div class="small text-muted">{{ s.contact or '' }}{{ ' · ' if s.contact and s.address }}{{ s.address or '' }}</div>
+        </div>
+        <div class="text-nowrap">
+          {% if editing() %}{{ ui.modal_btn('sup-' ~ s.id, 'Змінити', 'btn-sm btn-outline-secondary') }}{% endif %}
+          {% if editing() and can('delete') %}
+          <form method="post" action="{{ url_for('suppliers_delete', id=s.id) }}" class="inline" onsubmit="return confirm('Видалити постачальника {{ s.name }}?')">
+            <button class="btn btn-sm btn-link text-danger">Видалити</button></form>
+          {% endif %}
+        </div>
+      </div>
+      <table class="table table-sm mt-2 mb-0">
+        <thead><tr><th>Ресурс</th><th class="num">Складн.</th><th class="num">Ціна за од.</th>{% if editing() %}<th></th>{% endif %}</tr></thead>
+        {% for o in by_sup[s.id] %}
+        <tr>
+          <td>{{ o.resource }}</td>
+          <td class="num">{{ ui.diff(o.difficulty) }}</td>
+          <td class="num">{{ ('%.2f'|format(o.price|float)) ~ ' / ' ~ o.unit if o.price is not none else '—' }}</td>
+          {% if editing() %}
+          <td class="text-end"><form method="post" action="{{ url_for('suppliers_offer_delete', id=s.id, res=o.resource_id) }}" class="inline">
+            <button class="btn btn-sm btn-link text-danger p-0" aria-label="Прибрати пропозицію">×</button></form></td>
+          {% endif %}
+        </tr>
+        {% else %}<tr><td colspan="4" class="text-muted small">Ще нічого не постачає.</td></tr>{% endfor %}
+      </table>
+      {% if editing() %}
+      <form method="post" action="{{ url_for('suppliers_offer_add', id=s.id) }}" class="d-flex gap-2 mt-2">
+        <select name="resource_id" class="form-select form-select-sm" required aria-label="Ресурс">
+          <option value="">+ що постачає…</option>
+          {% for r in res %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}</select>
+        <select name="difficulty" class="form-select form-select-sm" style="max-width: 80px" aria-label="Складність" title="Складність здобуття (1–10)">
+          {% for d in range(1, 11) %}<option value="{{ d }}">{{ d }}</option>{% endfor %}</select>
+        <input name="price" class="form-control form-control-sm" style="max-width: 100px" placeholder="Ціна" inputmode="decimal" aria-label="Ціна">
+        <button class="btn btn-sm btn-outline-primary">Додати</button>
+      </form>
+      {% endif %}
+      <div class="small text-muted mt-2">Поставок у журналі: {{ s.n_deliveries }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% if can('edit') and not editing() %}<p class="small text-muted mt-2">Щоб змінювати постачальників, увімкніть режим редагування в меню користувача.</p>{% endif %}
+
+{% if editing() %}
+{% macro supplier_fields(s) %}
+  <label class="form-label">Назва</label>
+  <input name="name" value="{{ s.name if s else '' }}" class="form-control mb-2" required maxlength="100">
+  <label class="form-label">Контакт</label>
+  <input name="contact" value="{{ s.contact or '' if s else '' }}" class="form-control mb-2" placeholder="телефон, e-mail">
+  <label class="form-label">Адреса або відстань</label>
+  <input name="address" value="{{ s.address or '' if s else '' }}" class="form-control mb-2">
+  <label class="form-label">Примітки</label>
+  <textarea name="notes" class="form-control" rows="2">{{ s.notes or '' if s else '' }}</textarea>
+{% endmacro %}
+{% for s in rows %}
+{% call ui.modal('sup-' ~ s.id, 'Постачальник', url_for('suppliers_edit', id=s.id)) %}{{ supplier_fields(s) }}{% endcall %}
+{% endfor %}
+{% call ui.modal('sup-new', 'Новий постачальник', url_for('suppliers_add'), 'Додати') %}{{ supplier_fields(none) }}{% endcall %}
+{% endif %}
+{% endblock %}

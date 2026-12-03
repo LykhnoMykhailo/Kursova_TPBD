@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-head">
+  <h3>Звіти</h3>
+  <form method="get" class="d-flex gap-2 align-items-center">
+    <label for="rep" class="small text-muted text-nowrap">Звіт:</label>
+    <select id="rep" name="r" class="form-select" onchange="this.form.submit()">
+      {% for r in reports %}<option value="{{ r.key }}" {{ 'selected' if r.key == rep.key }}>{{ r.title }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+<div class="card p-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
+    <h5 class="mb-0">{{ rep.title }}</h5>
+    <span class="small text-muted">Рядків: {{ rows|length }}</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr>{% for c in cols %}<th class="{{ 'num' if rows and rows[0][c] is number }}">{{ c }}</th>{% endfor %}</tr></thead>
+      {% for row in rows %}
+      <tr>{% for c in cols %}<td class="{{ 'num' if row[c] is number }}">{{ row[c]|num if row[c] is not none else '—' }}</td>{% endfor %}</tr>
+      {% else %}<tr><td colspan="{{ cols|length }}" class="text-muted">Немає даних для цього звіту в поточному модулі.</td></tr>{% endfor %}
+    </table>
+  </div>
+  <details class="mt-3">
+    <summary class="small text-muted">Показати SQL-запит ({{ rep.kind }})</summary>
+    <pre class="mb-0 mt-2 small bg-light p-3 rounded" style="white-space: pre-wrap">{{ rep.sql }}</pre>
+  </details>
+</div>
+{% endblock %}

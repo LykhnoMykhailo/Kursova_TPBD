@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h3 class="mb-0">Рецепти</h3>
+  <div class="d-flex gap-2">
+    <div class="btn-group">
+      <a href="{{ url_for('recipes') }}" class="btn btn-outline-secondary {{ 'active' if only != 'possible' }}">Усі</a>
+      <a href="{{ url_for('recipes', only='possible') }}" class="btn btn-outline-secondary {{ 'active' if only == 'possible' }}">Можливі</a>
+    </div>
+    {% if editing() %}<a href="{{ url_for('recipes_new') }}" class="btn btn-primary">Новий рецепт</a>{% endif %}
+  </div>
+</div>
+{% if can('edit') and not editing() %}
+<div class="alert alert-light border small">Щоб створювати або змінювати рецепти, увімкніть <b>режим редагування</b> у меню користувача (праворуч угорі).</div>
+{% endif %}
+<div class="card p-3">
+  <table class="table table-hover mb-0">
+    <thead><tr><th>Результат</th><th>Складники (на вихід)</th><th class="num">Вихід</th><th class="num">Макс. складн.</th><th>Станція</th><th>Стан</th></tr></thead>
+    {% for r in rows %}
+    <tr>
+      <td><a href="{{ url_for('recipes_edit', id=r.id) }}">{{ r.output }}</a>
+        {% if not r.is_default %}<span class="badge text-bg-light border">альтернативний</span>{% endif %}</td>
+      <td class="small">{{ r.comps or '—' }}</td>
+      <td class="num">{{ r.output_qty|num }} {{ r.unit }}</td>
+      <td class="num">{{ ui.diff(r.max_difficulty) }}</td>
+      <td class="small">{{ r.station or '' }}</td>
+      <td>{% if r.is_possible %}<span class="badge text-bg-success">можливий</span>
+          {% else %}<span class="badge text-bg-secondary">бракує</span>{% endif %}</td>
+    </tr>
+    {% else %}<tr><td colspan="6" class="text-muted">Рецептів немає.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

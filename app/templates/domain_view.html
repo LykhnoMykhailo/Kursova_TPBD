@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block content %}
+<div class="page-head">
+  <div class="d-flex align-items-center gap-3">
+    <a href="{{ url_for('domains') }}" class="btn btn-sm btn-outline-secondary" aria-label="До списку модулів">←</a>
+    <div>
+      <h3>{{ d.name }} <code class="fs-6">{{ d.code }}</code></h3>
+      <div class="small text-muted">{{ d.description or 'Без опису' }} · ресурсів: {{ n_res }}</div>
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    {% if domain_id != d.id %}
+    <form method="post" action="{{ url_for('select') }}"><input type="hidden" name="domain_id" value="{{ d.id }}">
+      <button class="btn btn-outline-secondary">Перейти в модуль</button></form>
+    {% endif %}
+    {% if editing() %}{{ ui.modal_btn('dom-edit', 'Змінити', 'btn-outline-secondary') }}{% endif %}
+    {% if editing() and can('delete') %}
+    <form method="post" action="{{ url_for('domains_delete', id=d.id) }}"
+          onsubmit="return confirm('Видалити модуль «{{ d.name }}» разом з УСІМА його ресурсами, рецептами і складами?')">
+      <button class="btn btn-outline-danger">Видалити</button></form>
+    {% endif %}
+  </div>
+</div>
+
+<div id="fields"></div>
+{% if editing() %}
+<div class="card p-3 mb-3">
+  <h5 class="mb-1">Додати поле</h5>
+  <p class="small text-muted mb-2">Поле стане окремим стовпцем у таблиці ресурсів цього модуля і з'явиться у формі ресурсу.</p>
+  <form method="post" action="{{ url_for('domains_attr_add', id=d.id) }}" class="row g-2 align-items-end">
+    <div class="col-md-3"><label class="form-label small" for="fa-name">Назва (як бачить користувач)</label>
+      <input id="fa-name" name="name" class="form-control" placeholder="Назва" required></div>
+    <div class="col-md-3"><label class="form-label small" for="fa-code">Код (латиницею)</label>
+      <input id="fa-code" name="code" class="form-control" placeholder="Код" required maxlength="30" pattern="[a-z][a-z0-9_]*"
+             title="латинські малі літери, цифри та «_», починається з літери"></div>
+    <div class="col-md-2"><label class="form-label small" for="fa-type">Тип</label>
+      <select id="fa-type" name="data_type" class="form-select">
+        {% for k, l in DATA_TYPES.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small" for="fa-unit">Одиниця</label>
+      <select id="fa-unit" name="unit_id" class="form-select"><option value="">—</option>
+        {% for u in units %}<option value="{{ u.id }}">{{ u.code }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><button class="btn btn-primary w-100">Додати поле</button></div>
+  </form>
+</div>
+{% endif %}
+
+<div class="card p-3 mb-3">
+  <h5>Поля ресурсів <span class="text-muted fs-6">({{ attrs|length }})</span></h5>
+  <div class="table-responsive">
+  <table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Назва</th><th>Код</th><th>Тип</th><th>Одиниця</th><th class="num">Заповнено</th>{% if editing() %}<th></th>{% endif %}</tr></thead>
+    {% for a in attrs %}
+    <tr>
+      {% if editing() %}
+      <td colspan="1">
+        <form method="post" action="{{ url_for('domains_attr_edit', id=a.id) }}" id="fe{{ a.id }}">
+          <input name="name" value="{{ a.name }}" class="form-control form-control-sm" required aria-label="Назва поля" onchange="this.form.submit()">
+        </form>
+      </td>
+      {% else %}<td>{{ a.name }}</td>{% endif %}
+      <td><code>{{ a.code }}</code></td>
+      <td>{{ DATA_TYPES.get(a.data_type, a.data_type) }}</td>
+      <td>
+        {% if editing() %}
+        <select name="unit_id" form="fe{{ a.id }}" class="form-select form-select-sm" style="max-width: 110px" aria-label="Одиниця" onchange="this.form.submit()">
+          <option value="">—</option>
+          {% for u in units %}<option value="{{ u.id }}" {{ 'selected' if u.code == a.unit }}>{{ u.code }}</option>{% endfor %}</select>
+        {% else %}{{ a.unit or '—' }}{% endif %}
+      </td>
+      <td class="num">{{ a.used }} з {{ n_res }}</td>
+      {% if editing() %}
+      <td class="text-end">
+        {% if can('delete') %}
+        <form method="post" action="{{ url_for('domains_attr_delete', id=a.id) }}" class="inline"
+              onsubmit="return confirm('Видалити поле «{{ a.name }}»? Його значення в {{ a.used }} ресурсах теж буде видалено.')">
+          <button class="btn btn-sm btn-link text-danger p-0">Видалити</button></form>
+        {% endif %}
+      </td>
+      {% endif %}
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="text-muted">Полів ще немає{{ ' — додайте перше вище' if editing() else '' }}.</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% if editing() %}<div class="form-text">Назву й одиницю можна змінити прямо в таблиці. Код і тип не змінюються — від них залежать уже внесені значення.</div>{% endif %}
+</div>
+
+<div class="card p-3">
+  <h5 class="mb-1">Як це виглядатиме в ресурсах</h5>
+  <p class="small text-muted mb-2">Перші ресурси модуля з полями як стовпцями.</p>
+  <div class="table-responsive">
+  <table class="table table-sm mb-0">
+    <thead><tr><th>Ресурс</th>{% for a in attrs %}<th class="num">{{ a.name }}{{ ', ' ~ a.unit if a.unit }}</th>{% endfor %}</tr></thead>
+    {% for r in sample %}
+    <tr><td>{{ r.name }}</td>
+      {% for a in attrs %}{% set v = r.attrs.get(a.code) %}
+      <td class="num">{% if v is none %}<span class="text-muted">—</span>{% elif a.data_type == 'bool' %}{{ 'так' if v else 'ні' }}{% else %}{{ v }}{% endif %}</td>
+      {% endfor %}</tr>
+    {% else %}
+    <tr><td colspan="{{ attrs|length + 1 }}" class="text-muted">У модулі ще немає ресурсів. Додайте їх у «Довідники → Ресурси» (у цьому модулі).</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+
+{% if editing() %}
+{% call ui.modal('dom-edit', 'Модуль', url_for('domains_edit', id=d.id)) %}
+  <div class="row g-2">
+    <div class="col-4"><label class="form-label" for="ed-code">Код</label>
+      <input id="ed-code" name="code" value="{{ d.code }}" class="form-control" required maxlength="30" pattern="[a-z][a-z0-9_]*"></div>
+    <div class="col-8"><label class="form-label" for="ed-name">Назва</label>
+      <input id="ed-name" name="name" value="{{ d.name }}" class="form-control" required></div>
+  </div>
+  <label class="form-label mt-2" for="ed-desc">Опис</label>
+  <textarea id="ed-desc" name="description" class="form-control" rows="2">{{ d.description or '' }}</textarea>
+{% endcall %}
+{% endif %}
+{% endblock %}

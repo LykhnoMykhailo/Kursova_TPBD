@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block content %}
+<h3 class="mb-3">{{ 'Редагування: ' ~ r.name if r else 'Новий ресурс' }}</h3>
+<div class="card p-3" style="max-width: 640px">
+  <form method="post">
+    <div class="mb-3"><label class="form-label" for="nm">Назва</label>
+      <input id="nm" name="name" class="form-control" value="{{ r.name if r else '' }}" required maxlength="150"></div>
+    <div class="row g-3 mb-3">
+      <div class="col-md-5"><label class="form-label" for="cat">Категорія</label>
+        <select id="cat" name="category_id" class="form-select"><option value="">—</option>
+          {% for c in cats %}<option value="{{ c.id }}" {{ 'selected' if r and c.id == r.category_id }}>{{ c.name }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><label class="form-label" for="un">Одиниця виміру</label>
+        <select id="un" name="unit_id" class="form-select" required>
+          {% for u in units %}<option value="{{ u.id }}" {{ 'selected' if r and u.id == r.unit_id }}>{{ u.code }} — {{ u.name }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><div class="form-label">Складн. на складі</div>
+        <div class="pt-2">{{ ui.diff(r.difficulty if r else none) }}</div></div>
+    </div>
+    <div class="form-text mb-3" style="margin-top: -.5rem">
+      Складність рахується з того, що лежить на складах: найбільша серед партій, що лишились.
+      Партія отримує складність з пропозиції компанії, від якої надійшла (<a href="{{ url_for('suppliers') }}">Постачальники</a>).
+      Немає на складі — «—».</div>
+    {% if sups %}
+    <h6 class="text-muted">Постачальники</h6>
+    <table class="table table-sm mb-3">
+      <thead><tr><th>Постачальник</th><th>Адреса</th><th class="num">Складн.</th><th class="num">Ціна</th></tr></thead>
+      {% for s in sups %}<tr><td><a href="{{ url_for('suppliers') }}#s{{ s.id }}">{{ s.name }}</a></td><td class="small">{{ s.address or '' }}</td>
+        <td class="num">{{ ui.diff(s.difficulty) }}</td>
+        <td class="num">{{ '%.2f'|format(s.price|float) if s.price is not none else '—' }}</td></tr>{% endfor %}
+    </table>
+    {% endif %}
+    {% if attr_defs %}
+    <h6 class="text-muted">Характеристики модуля</h6>
+    <div class="row g-3 mb-3">
+      {% for a in attr_defs %}
+      {% set v = r.attrs.get(a.code) if r else none %}
+      <div class="col-6">
+        {% if a.data_type == 'bool' %}
+        <div class="form-check mt-4"><input class="form-check-input" type="checkbox" name="attr_{{ a.code }}" id="a{{ a.id }}" {{ 'checked' if v }}>
+          <label class="form-check-label" for="a{{ a.id }}">{{ a.name }}</label></div>
+        {% else %}
+        <label class="form-label" for="a{{ a.id }}">{{ a.name }}</label>
+        <input id="a{{ a.id }}" name="attr_{{ a.code }}" class="form-control" value="{{ v if v is not none else '' }}"
+               {% if a.data_type == 'number' %}inputmode="decimal"{% endif %}>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="mb-3"><label class="form-label" for="ds">Опис</label>
+      <textarea id="ds" name="description" class="form-control" rows="2">{{ r.description if r and r.description else '' }}</textarea></div>
+    <button class="btn btn-primary">Зберегти</button>
+    <a href="{{ url_for('resources') }}" class="btn btn-link">Скасувати</a>
+  </form>
+</div>
+{% endblock %}

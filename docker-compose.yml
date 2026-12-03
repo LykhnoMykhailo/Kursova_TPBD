@@ -1,0 +1,105 @@
+# Система обліку ресурсів
+#   docker compose up -d --build                        → застосунок  http://localhost:5000
+#   docker compose --profile tools up -d                → + pgAdmin    http://localhost:5050
+#   docker compose --profile monitoring up -d           → + Prometheus http://localhost:9090, Grafana http://localhost:3000
+#   docker compose down -v                              → зупинити і скинути БД до початкових даних
+# Паролі — у файлі .env.
+#
+# Мережі (ЛБ5): backend — внутрішня (internal), у ній база даних; ззовні до неї доступу немає.
+# frontend — звичайна, через неї публікуються порти вебзастосунку, pgAdmin, Prometheus, Grafana.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: resources_db
+    restart: unless-stopped
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track=all"]
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: resources
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256   # мережеві підключення — лише SCRAM-SHA-256
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}               # для db/08_security.sql (\getenv)
+      ANALYST_DB_PASSWORD: ${ANALYST_DB_PASSWORD}
+      MONITOR_DB_PASSWORD: ${MONITOR_DB_PASSWORD}
+      TZ: Europe/Kyiv
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # SQL-файли виконуються за алфавітом при першому запуску (порожній том)
+      - ./db:/docker-entrypoint-initdb.d:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d resources"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: ./app
+    container_name: resources_app
+    restart: unless-stopped
+    environment:
+      # застосунок підключається НЕ адміністратором, а роллю app_rw з мінімальними правами
+      DATABASE_URL: postgresql://app_rw:${APP_DB_PASSWORD}@db:5432/resources
+      SECRET_KEY: ${SECRET_KEY}
+    ports:
+      - "5000:5000"
+    networks: [frontend, backend]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  pgadmin:                                  # ЛБ2: вебпанель адміністрування
+    image: dpage/pgadmin4:8.9
+    container_name: resources_pgadmin
+    profiles: [tools]
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@resources.local
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    volumes:
+      - ./tools/pgadmin_servers.json:/pgadmin4/servers.json:ro
+    ports:
+      - "5050:80"
+    networks: [frontend, backend]
+    depends_on: [db]
+
+  postgres-exporter:                        # ЛБ4: метрики PostgreSQL для Prometheus
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: resources_exporter
+    profiles: [monitoring]
+    environment:
+      DATA_SOURCE_NAME: postgresql://monitor:${MONITOR_DB_PASSWORD}@db:5432/resources?sslmode=disable
+    networks: [backend]
+    depends_on: [db]
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: resources_prometheus
+    profiles: [monitoring]
+    volumes:
+      - ./tools/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    networks: [frontend, backend]
+    depends_on: [postgres-exporter]
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    container_name: resources_grafana
+    profiles: [monitoring]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+    volumes:
+      - ./tools/monitoring/grafana-datasource.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+    ports:
+      - "3000:3000"
+    networks: [frontend]
+    depends_on: [prometheus]
+
+networks:
+  frontend:
+  backend:
+    internal: true
+
+volumes:
+  pgdata:

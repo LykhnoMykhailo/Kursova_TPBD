@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h3 class="mb-0">Замовлення</h3>
+    <div class="text-muted small">В одне замовлення можна додати скільки завгодно різних рецептів.
+      {% if g.user.role == 'user' %}Показано лише ваші замовлення.{% endif %}</div>
+  </div>
+  <form method="post" action="{{ url_for('orders_new') }}" class="d-flex gap-2">
+    <input name="name" class="form-control" placeholder="Назва замовлення" aria-label="Назва замовлення">
+    <button class="btn btn-primary text-nowrap">Новий кошик</button>
+  </form>
+</div>
+<div class="card p-3">
+  <table class="table table-hover mb-0">
+    <thead><tr><th>#</th><th>Назва</th><th>Статус</th><th>Автор</th><th class="num">Рецептів</th><th class="num">Одиниць</th><th>Створено</th><th></th></tr></thead>
+    {% for o in rows %}
+    <tr>
+      <td>{{ o.id }}</td>
+      <td><a href="{{ url_for('orders_view', id=o.id) }}">{{ o.name }}</a></td>
+      <td><span class="badge {{ {'draft':'text-bg-primary','done':'text-bg-success','cancelled':'text-bg-secondary'}[o.status] }}">{{ STATUS[o.status] }}</span></td>
+      <td class="small">{{ o.username or '—' }}</td>
+      <td class="num">{{ o.n_items }}</td><td class="num">{{ o.total|num }}</td>
+      <td class="small text-muted">{{ o.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+      <td class="text-end">
+        {% if can('delete') and o.status != 'done' %}
+        <form method="post" action="{{ url_for('orders_delete', id=o.id) }}" class="inline" onsubmit="return confirm('Видалити замовлення?')">
+          <button class="btn btn-sm btn-outline-danger">Видалити</button></form>
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="8" class="text-muted">Замовлень ще немає — створіть кошик.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

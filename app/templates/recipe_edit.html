@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+  <a href="{{ url_for('recipes') }}" class="btn btn-sm btn-outline-secondary" aria-label="До рецептів">←</a>
+  <h3 class="mb-0">Рецепт: {{ r.output }}</h3>
+  {% if r.is_possible %}<span class="badge text-bg-success">можливий</span>{% else %}<span class="badge text-bg-secondary">бракує матеріалів</span>{% endif %}
+  {% if can_make is not none %}<span class="text-muted">зараз можна зробити: <b>{{ can_make }}</b></span>{% endif %}
+</div>
+{% if can('edit') and not editing() %}
+<div class="alert alert-light border small">Перегляд. Щоб змінити рецепт, увімкніть <b>режим редагування</b> у меню користувача (праворуч угорі).</div>
+{% endif %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card p-3 mb-3">
+      <h5>Складники на {{ r.output_qty|num }} {{ r.unit }}</h5>
+      <table class="table table-sm">
+        <thead><tr><th>Ресурс</th><th class="num">Складн.</th><th class="num">Кількість</th><th class="num">На складі</th>{% if editing() %}<th></th>{% endif %}</tr></thead>
+        {% for c in comps %}
+        <tr>
+          <td>{{ c.name }} {% if c.nested %}<span class="badge text-bg-info">проміжний виріб</span>{% endif %}</td>
+          <td class="num">{{ ui.diff(c.difficulty) }}</td>
+          <td class="num">{{ c.quantity|num }} {{ c.unit }}</td>
+          <td class="num">{{ c.stock|num }}</td>
+          {% if editing() %}
+          <td class="text-end">
+            <form method="post" action="{{ url_for('recipes_comp_del', id=r.id, res=c.resource_id) }}" class="inline">
+              <button class="btn btn-sm btn-outline-danger" aria-label="Прибрати складник">×</button></form>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}<tr><td colspan="5" class="text-muted">Складників ще немає.</td></tr>{% endfor %}
+      </table>
+      {% if editing() %}
+      <form method="post" action="{{ url_for('recipes_comp_add', id=r.id) }}" class="row g-2">
+        <div class="col-7"><select name="resource_id" class="form-select" required aria-label="Складник">
+          <option value="">— додати складник —</option>
+          {% for x in resources if x.id != r.output_resource_id %}<option value="{{ x.id }}">{{ x.name }}</option>{% endfor %}
+        </select></div>
+        <div class="col-3"><input name="quantity" class="form-control" placeholder="К-сть" inputmode="decimal" required aria-label="Кількість"></div>
+        <div class="col-2"><button class="btn btn-primary w-100">Додати</button></div>
+      </form>
+      {% endif %}
+    </div>
+    {% if alloc %}
+    <div class="card p-3">
+      <h5>Що піде на 1 виріб (до сировини)</h5>
+      <p class="small text-muted">Проміжні вироби спершу беруться зі складу, решта виготовляється з сировини.</p>
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Ресурс</th><th class="num">Складн.</th><th class="num">Зі складу</th><th class="num">Нестача</th></tr></thead>
+        {% for a in alloc %}<tr class="{{ 'table-danger' if a.shortage_qty > 0 }}"><td>{{ a.name }}</td>
+          <td class="num">{{ ui.diff(a.difficulty) }}</td>
+          <td class="num">{{ a.used_qty|num }} {{ a.unit }}</td><td class="num">{{ a.shortage_qty|num if a.shortage_qty > 0 else '' }}</td></tr>{% endfor %}
+      </table>
+    </div>
+    {% endif %}
+  </div>
+  <div class="col-lg-5">
+    <div class="card p-3">
+      <h5>Параметри</h5>
+      {% if editing() %}
+      <form method="post" action="{{ url_for('recipes_update', id=r.id) }}">
+        <div class="row g-2 mb-2">
+          <div class="col"><label class="form-label small" for="oq">Вихід</label>
+            <input id="oq" name="output_qty" class="form-control" value="{{ r.output_qty|num }}" inputmode="decimal"></div>
+          <div class="col"><label class="form-label small" for="dm">Тривалість, хв</label>
+            <input id="dm" name="duration_min" class="form-control" value="{{ r.duration_min|num }}" inputmode="decimal"></div>
+        </div>
+        <label class="form-label small" for="st">Станція</label>
+        <select id="st" name="station_id" class="form-select mb-2"><option value="">—</option>
+          {% for s in stations %}<option value="{{ s.id }}" {{ 'selected' if s.id == r.station_id }}>{{ s.name }}</option>{% endfor %}</select>
+        <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="is_default" id="def" {{ 'checked' if r.is_default }}>
+          <label class="form-check-label" for="def">За замовчуванням</label></div>
+        <label class="form-label small" for="nt">Примітки</label>
+        <textarea id="nt" name="notes" class="form-control mb-3" rows="2">{{ r.notes or '' }}</textarea>
+        <button class="btn btn-primary">Зберегти</button>
+      </form>
+      {% if can('delete') %}
+      <hr>
+      <form method="post" action="{{ url_for('recipes_delete', id=r.id) }}" onsubmit="return confirm('Видалити рецепт?')">
+        <button class="btn btn-outline-danger btn-sm">Видалити рецепт</button></form>
+      {% endif %}
+      {% else %}
+      <dl class="row mb-0 small">
+        <dt class="col-6">Вихід</dt><dd class="col-6">{{ r.output_qty|num }} {{ r.unit }}</dd>
+        <dt class="col-6">Тривалість, хв</dt><dd class="col-6">{{ r.duration_min|num or '—' }}</dd>
+        <dt class="col-6">Станція</dt><dd class="col-6">{% for s in stations if s.id == r.station_id %}{{ s.name }}{% else %}—{% endfor %}</dd>
+        <dt class="col-6">За замовчуванням</dt><dd class="col-6">{{ 'так' if r.is_default else 'ні' }}</dd>
+        {% if r.notes %}<dt class="col-12">Примітки</dt><dd class="col-12">{{ r.notes }}</dd>{% endif %}
+      </dl>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

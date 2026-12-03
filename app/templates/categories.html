@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block content %}
+<div class="page-head">
+  <h3>Категорії</h3>
+  {% if editing() %}{{ ui.modal_btn('cat-new', '+ Категорія') }}{% endif %}
+</div>
+<div class="card p-3">
+  <table class="table table-sm mb-0">
+    <thead><tr><th>Назва</th><th>Батьківська</th><th class="num">Ресурсів</th>{% if editing() and can('delete') %}<th></th>{% endif %}</tr></thead>
+    {% for c in rows %}
+    <tr>
+      {% if editing() %}
+      <td colspan="2">
+        <form method="post" action="{{ url_for('categories_edit', id=c.id) }}" class="d-flex gap-2">
+          <input name="name" value="{{ c.name }}" class="form-control form-control-sm" required aria-label="Назва">
+          <select name="parent_id" class="form-select form-select-sm" aria-label="Батьківська" onchange="this.form.submit()"><option value="">—</option>
+            {% for p in rows if p.id != c.id %}<option value="{{ p.id }}" {{ 'selected' if p.id == c.parent_id }}>{{ p.name }}</option>{% endfor %}</select>
+          <button class="btn btn-sm btn-outline-secondary" aria-label="Зберегти">✓</button>
+        </form>
+      </td>
+      {% else %}
+      <td>{{ c.name }}</td><td class="small text-muted">{{ c.parent or '—' }}</td>
+      {% endif %}
+      <td class="num">{{ c.n }}</td>
+      {% if editing() and can('delete') %}
+      <td class="text-end"><form method="post" action="{{ url_for('categories_delete', id=c.id) }}" class="inline" onsubmit="return confirm('Видалити категорію?')">
+        <button class="btn btn-sm btn-link text-danger p-0">Видалити</button></form></td>
+      {% endif %}
+    </tr>
+    {% else %}<tr><td colspan="4" class="text-muted">Категорій немає.</td></tr>{% endfor %}
+  </table>
+</div>
+{% if can('edit') and not editing() %}<p class="small text-muted mt-2">Щоб змінювати категорії, увімкніть режим редагування в меню користувача.</p>{% endif %}
+
+{% if editing() %}
+{% call ui.modal('cat-new', 'Нова категорія', url_for('categories_add'), 'Додати') %}
+  <label class="form-label" for="cat-name">Назва</label>
+  <input id="cat-name" name="name" class="form-control mb-2" required>
+  <label class="form-label" for="cat-parent">Батьківська категорія</label>
+  <select id="cat-parent" name="parent_id" class="form-select"><option value="">Без батьківської</option>
+    {% for p in rows %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+{% endcall %}
+{% endif %}
+{% endblock %}

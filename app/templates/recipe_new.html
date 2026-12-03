@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block content %}
+<h3 class="mb-3">Новий рецепт</h3>
+<div class="card p-3" style="max-width: 640px">
+  <form method="post">
+    <div class="mb-3">
+      <label class="form-label">Що виготовляємо (результат)</label>
+      <select name="output_resource_id" class="form-select" required>
+        <option value="">— оберіть ресурс —</option>
+        {% for r in resources %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+      </select>
+      <div class="form-text">Ресурс-результат спершу створіть на сторінці «Ресурси».</div>
+    </div>
+    <div class="row g-3 mb-3">
+      <div class="col"><label class="form-label">Вихід за 1 раз</label>
+        <input name="output_qty" class="form-control" value="1" inputmode="decimal"></div>
+      <div class="col"><label class="form-label">Тривалість, хв</label>
+        <input name="duration_min" class="form-control" inputmode="decimal"></div>
+      <div class="col"><label class="form-label">Станція</label>
+        <select name="station_id" class="form-select"><option value="">—</option>
+          {% for s in stations %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="checkbox" name="is_default" id="def" checked>
+      <label class="form-check-label" for="def">Рецепт за замовчуванням (використовується в розрахунках)</label>
+    </div>
+    <div class="mb-3"><label class="form-label">Примітки</label><textarea name="notes" class="form-control" rows="2"></textarea></div>
+    <button class="btn btn-primary">Створити</button>
+    <a href="{{ url_for('recipes') }}" class="btn btn-link">Скасувати</a>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h3>Модулі</h3>
+    <div class="small text-muted">Сфери застосування: кожна має власні ресурси, рецепти, склади і поля (характеристики) ресурсів.</div>
+  </div>
+  {% if editing() %}{{ ui.modal_btn('dom-new', '+ Модуль') }}{% endif %}
+</div>
+<div class="card p-3">
+  <div class="table-responsive">
+  <table class="table table-hover align-middle mb-0">
+    <thead><tr><th>Модуль</th><th>Код</th><th>Поля ресурсів</th><th class="num">Ресурсів</th><th class="num">Рецептів</th><th class="num">Складів</th><th></th></tr></thead>
+    {% for d in rows %}
+    <tr>
+      <td><a href="{{ url_for('domains_view', id=d.id) }}" class="fw-semibold">{{ d.name }}</a>
+        {% if d.description %}<div class="small text-muted">{{ d.description }}</div>{% endif %}</td>
+      <td><code>{{ d.code }}</code></td>
+      <td class="small">{{ d.fields or '—' }}</td>
+      <td class="num">{{ d.n_res }}</td><td class="num">{{ d.n_rec }}</td><td class="num">{{ d.n_wh }}</td>
+      <td class="text-end"><a href="{{ url_for('domains_view', id=d.id) }}" class="btn btn-sm btn-outline-primary">Відкрити</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+{% if not editing() %}<p class="small text-muted mt-2">Щоб створювати й змінювати модулі, увімкніть режим редагування в меню користувача.</p>{% endif %}
+
+{% if editing() %}
+{% call ui.modal('dom-new', 'Новий модуль', url_for('domains_add'), 'Створити') %}
+  <div class="row g-2">
+    <div class="col-4"><label class="form-label" for="nd-code">Код</label>
+      <input id="nd-code" name="code" class="form-control" required maxlength="30" pattern="[a-z][a-z0-9_]*" placeholder="school"></div>
+    <div class="col-8"><label class="form-label" for="nd-name">Назва</label>
+      <input id="nd-name" name="name" class="form-control" required placeholder="Школа"></div>
+  </div>
+  <div class="form-text">Код — латинські малі літери, цифри та «_».</div>
+  <label class="form-label mt-2" for="nd-desc">Опис</label>
+  <textarea id="nd-desc" name="description" class="form-control" rows="2"></textarea>
+{% endcall %}
+{% endif %}
+{% endblock %}

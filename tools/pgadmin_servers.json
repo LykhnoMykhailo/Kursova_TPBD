@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Облік ресурсів (analyst, лише читання)",
+      "Group": "Курсова",
+      "Host": "db",
+      "Port": 5432,
+      "MaintenanceDB": "resources",
+      "Username": "analyst",
+      "SSLMode": "prefer"
+    }
+  }
+}

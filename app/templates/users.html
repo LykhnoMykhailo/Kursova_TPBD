@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block content %}
+<div class="page-head">
+  <h3>Користувачі</h3>
+  {{ ui.modal_btn('user-new', '+ Користувач') }}
+</div>
+<div class="card p-3">
+  <table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Логін</th><th>Роль</th><th>Стан</th><th class="num">Замовлень</th><th class="num">Рухів</th><th></th></tr></thead>
+    {% for u in rows %}
+    <tr>
+      <td><b>{{ u.username }}</b>{% if u.id == g.user.id %} <span class="badge text-bg-light border">це ви</span>{% endif %}</td>
+      <td>{{ ROLES[u.role] }}</td>
+      <td>{% if u.is_active %}<span class="badge text-bg-success">активний</span>{% else %}<span class="badge text-bg-danger">заблоковано</span>{% endif %}</td>
+      <td class="num">{{ u.n_orders }}</td><td class="num">{{ u.n_moves }}</td>
+      <td class="text-end text-nowrap">
+        {{ ui.modal_btn('user-' ~ u.id, 'Змінити', 'btn-sm btn-outline-secondary') }}
+        {% if u.id != g.user.id %}
+        <form method="post" action="{{ url_for('users_block', id=u.id) }}" class="inline">
+          <button class="btn btn-sm {{ 'btn-outline-warning' if u.is_active else 'btn-outline-success' }}">{{ 'Заблокувати' if u.is_active else 'Розблокувати' }}</button></form>
+        <form method="post" action="{{ url_for('users_delete', id=u.id) }}" class="inline" onsubmit="return confirm('Видалити користувача {{ u.username }}?')">
+          <button class="btn btn-sm btn-link text-danger">Видалити</button></form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<p class="small text-muted mt-2">Користувач — збирання замовлень · Постачальник — надходження на склад · Адміністратор — + рецепти й довідники ·
+  Суперадмін — + видалення, модулі, користувачі.</p>
+
+{% for u in rows %}
+{% call ui.modal('user-' ~ u.id, 'Користувач ' ~ u.username, url_for('users_edit', id=u.id)) %}
+  <label class="form-label" for="r{{ u.id }}">Роль</label>
+  <select id="r{{ u.id }}" name="role" class="form-select mb-2" {{ 'disabled' if u.id == g.user.id }}>
+    {% for k, l in ROLES.items() %}<option value="{{ k }}" {{ 'selected' if k == u.role }}>{{ l }}</option>{% endfor %}</select>
+  {% if u.id == g.user.id %}<input type="hidden" name="role" value="{{ u.role }}">{% endif %}
+  <label class="form-label" for="p{{ u.id }}">Новий пароль</label>
+  <input id="p{{ u.id }}" name="password" type="password" class="form-control" placeholder="залиште порожнім, щоб не змінювати" autocomplete="new-password" minlength="6">
+{% endcall %}
+{% endfor %}
+
+{% call ui.modal('user-new', 'Новий користувач', url_for('users_add'), 'Додати') %}
+  <label class="form-label" for="nu-name">Логін</label>
+  <input id="nu-name" name="username" class="form-control mb-2" required maxlength="50" autocomplete="off">
+  <label class="form-label" for="nu-pass">Пароль</label>
+  <input id="nu-pass" name="password" type="password" class="form-control mb-2" required minlength="6" autocomplete="new-password" placeholder="щонайменше 6 символів">
+  <label class="form-label" for="nu-role">Роль</label>
+  <select id="nu-role" name="role" class="form-select">
+    {% for k, l in ROLES.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select>
+{% endcall %}
+{% endblock %}

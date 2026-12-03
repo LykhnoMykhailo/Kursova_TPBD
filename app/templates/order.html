@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+  <a href="{{ url_for('orders') }}" class="btn btn-sm btn-outline-secondary" aria-label="До списку замовлень">←</a>
+  <h3 class="mb-0">Замовлення #{{ p.id }} · {{ p.name }}</h3>
+  <span class="badge {{ {'draft':'text-bg-primary','done':'text-bg-success','cancelled':'text-bg-secondary'}[p.status] }}">{{ STATUS[p.status] }}</span>
+  <span class="text-muted small">автор: {{ p.username or '—' }}</span>
+</div>
+
+{% if p.status == 'draft' %}
+<div class="row g-3">
+  <div class="col-xl-7" id="options">
+    <div class="card p-3">
+      <h5>Режим «максимум»</h5>
+      <p class="text-muted small">Додайте в замовлення будь-які рецепти. «Можна ще» — скільки одиниць рецепта ще влізе
+        з урахуванням того, що вже в кошику. Проміжні вироби розкриваються до сировини.</p>
+      <table class="table table-sm">
+        <thead><tr><th>Рецепт</th><th class="num">У кошику</th><th class="num">Можна ще</th><th></th></tr></thead>
+        {% for o in options %}
+        <tr class="{{ '' if o.can_add > 0 else 'text-muted' }}">
+          <td>{{ o.resource_name }}
+            {% if not o.is_possible %}<span class="badge text-bg-light border">неможливий</span>{% endif %}</td>
+          <td class="num fw-semibold">{{ o.in_cart|num }}</td>
+          <td class="num"><span class="badge {{ 'text-bg-success' if o.can_add > 0 else 'text-bg-secondary' }}">{{ o.can_add }}</span></td>
+          <td class="text-end text-nowrap">
+            {% for label, delta, dis in [('−1', -1, o.in_cart == 0), ('+1', 1, o.can_add == 0), ('+макс', 'max', o.can_add == 0)] %}
+            <form method="post" action="{{ url_for('orders_item', id=p.id) }}" class="inline">
+              <input type="hidden" name="resource_id" value="{{ o.resource_id }}">
+              <input type="hidden" name="delta" value="{{ delta }}">
+              <button class="btn btn-sm {{ 'btn-outline-danger' if delta == -1 else 'btn-outline-primary' }}" {{ 'disabled' if dis }}>{{ label }}</button>
+            </form>
+            {% endfor %}
+          </td>
+        </tr>
+        {% else %}<tr><td colspan="4" class="text-muted">У цьому модулі ще немає рецептів.</td></tr>{% endfor %}
+      </table>
+    </div>
+  </div>
+  <div class="col-xl-5">
+    <div class="card p-3 mb-3">
+      <h5>Потреба в матеріалах</h5>
+      {% if alloc %}
+      <table class="table table-sm">
+        <thead><tr><th>Ресурс</th><th class="num">Складн.</th><th class="num">Візьмемо</th><th class="num">На складі</th><th class="num">Нестача</th></tr></thead>
+        {% for a in alloc %}
+        <tr class="{{ 'table-danger' if a.shortage_qty > 0 }}">
+          <td>{{ a.name }}
+            {% if a.plan_info %}<div class="small text-muted">візьмемо: {{ a.plan_info }}</div>{% endif %}
+            {% if a.shortage_qty > 0 and a.source %}<div class="small text-muted">найлегше джерело: {{ a.source }}{{ ' · ' ~ '%.2f'|format(a.source_price|float) if a.source_price is not none }}</div>{% endif %}</td>
+          <td class="num">{{ ui.diff(a.difficulty) }}</td>
+          <td class="num">{{ a.used_qty|num }} {{ a.unit }}</td>
+          <td class="num">{{ a.stock|num }}</td><td class="num">{{ a.shortage_qty|num if a.shortage_qty > 0 else '' }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% else %}<p class="text-muted">Кошик порожній.</p>{% endif %}
+      <div class="d-flex gap-2">
+        <form method="post" action="{{ url_for('orders_checkout', id=p.id) }}">
+          <button class="btn btn-success" {{ 'disabled' if short or not items }}>Оформити замовлення</button>
+        </form>
+        <form method="post" action="{{ url_for('orders_cancel', id=p.id) }}" onsubmit="return confirm('Скасувати замовлення?')">
+          <button class="btn btn-outline-secondary">Скасувати</button>
+        </form>
+      </div>
+      {% if short %}<div class="small text-danger mt-2">Оформлення неможливе: бракує матеріалів.</div>{% endif %}
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card p-3">
+      <h5>Склад замовлення</h5>
+      <table class="table table-sm mb-0">
+        {% for i in items %}<tr><td>{{ i.name }}</td><td class="num">{{ i.quantity|num }}</td></tr>{% endfor %}
+      </table>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card p-3">
+      <h5>Списано зі складів</h5>
+      {% if moves %}
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Ресурс</th><th>Склад</th><th class="num">Кількість</th></tr></thead>
+        {% for m in moves %}<tr><td>{{ m.resource }}</td><td>{{ m.warehouse }}</td>
+          <td class="num text-danger">{{ m.quantity|num }} {{ m.unit }}</td></tr>{% endfor %}
+      </table>
+      {% else %}<p class="text-muted mb-0">Списань немає.</p>{% endif %}
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

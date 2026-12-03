@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0">Ресурси</h3>
+  {% if editing() %}<a href="{{ url_for('resources_new') }}" class="btn btn-primary">Новий ресурс</a>{% endif %}
+</div>
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md-3"><input name="q" value="{{ s }}" class="form-control" placeholder="Пошук за назвою…" aria-label="Пошук"></div>
+  <div class="col-md-3"><select name="cat" class="form-select" aria-label="Категорія">
+    <option value="">Усі категорії</option>
+    {% for c in cats %}<option value="{{ c.id }}" {{ 'selected' if c.id == cat }}>{{ c.name }}</option>{% endfor %}
+  </select></div>
+  <div class="col-md-2"><select name="dmin" class="form-select" aria-label="Складність від">
+    <option value="">Складність: будь-яка</option>
+    {% for d in range(2, 11) %}<option value="{{ d }}" {{ 'selected' if d == dmin }}>від {{ d }}</option>{% endfor %}
+  </select></div>
+  <div class="col-md-2"><select name="sort" class="form-select" aria-label="Сортування">
+    {% for k, l in [('name','За назвою'),('category','За категорією'),('stock','За залишком'),('difficulty','За складністю'),('type','Спершу вироби')] %}
+    <option value="{{ k }}" {{ 'selected' if k == sort }}>{{ l }}</option>{% endfor %}
+  </select></div>
+  <div class="col-md-2"><button class="btn btn-outline-primary w-100">Застосувати</button></div>
+</form>
+<div class="card p-3">
+  <div class="table-responsive">
+  <table class="table table-hover table-sm mb-0">
+    <thead><tr><th>Назва</th><th>Категорія</th><th>Тип</th><th class="num" title="Найбільша складність партій, що лежать на складах">Складн. на складі</th>
+      {% for a in attr_defs %}<th class="num">{{ a.name }}</th>{% endfor %}
+      <th class="num">Залишок</th>{% if editing() and can('delete') %}<th></th>{% endif %}</tr></thead>
+    {% for r in rows %}
+    <tr>
+      <td>{% if editing() %}<a href="{{ url_for('resources_edit', id=r.id) }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
+      <td class="small">{{ r.category or '' }}</td>
+      <td>{% if r.has_recipe %}<span class="badge text-bg-info">виріб</span>{% else %}<span class="badge text-bg-light border">сировина</span>{% endif %}</td>
+      <td class="num">{{ ui.diff(r.difficulty) }}
+        {% if r.n_sup %}<a href="{{ url_for('suppliers') }}" class="small text-muted text-decoration-none" title="Постачальників">· {{ r.n_sup }} пост.</a>{% endif %}</td>
+      {% for a in attr_defs %}<td class="num small">{{ r.attrs.get(a.code, '') }}</td>{% endfor %}
+      <td class="num">{{ r.stock|num }} {{ r.unit }}</td>
+      {% if editing() and can('delete') %}
+      <td class="text-end">
+        <form method="post" action="{{ url_for('resources_delete', id=r.id) }}" class="inline" onsubmit="return confirm('Видалити «{{ r.name }}»?')">
+          <button class="btn btn-sm btn-outline-danger" aria-label="Видалити">×</button></form>
+      </td>
+      {% endif %}
+    </tr>
+    {% else %}<tr><td colspan="10" class="text-muted">Нічого не знайдено.</td></tr>{% endfor %}
+  </table>
+  </div>
+</div>
+<p class="small text-muted mt-2">Складність здобуття: <span class="badge text-bg-success">1–3</span> поруч і дешево,
+  <span class="badge text-bg-warning">4–6</span> середньо, <span class="badge text-bg-danger">7–10</span> далеко або дорого.</p>
+{% endblock %}

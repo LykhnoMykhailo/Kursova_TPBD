@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-head">
+  <h3>Журнал</h3>
+  {% if can('reports') %}
+  <ul class="nav nav-pills">
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'moves' }}" href="{{ url_for('movements') }}">Рух ресурсів</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'audit' }}" href="{{ url_for('movements', tab='audit') }}">Зміни (аудит)</a></li>
+  </ul>
+  {% endif %}
+</div>
+
+{% if tab == 'moves' %}
+<div class="d-flex flex-wrap gap-1 mb-2">
+  <a href="{{ url_for('movements') }}" class="btn btn-sm {{ 'btn-secondary' if not kind else 'btn-outline-secondary' }}">Усі</a>
+  {% for k, l in MOVE_TYPES.items() %}
+  <a href="{{ url_for('movements', type=k) }}" class="btn btn-sm {{ 'btn-secondary' if kind == k else 'btn-outline-secondary' }}">{{ l }}</a>{% endfor %}
+</div>
+<div class="card p-3">
+  <div class="table-responsive">
+  <table class="table table-sm table-hover mb-0">
+    <thead><tr><th>Час</th><th>Вид</th><th>Ресурс</th><th>Склад</th><th class="num">Кількість</th><th>Постачальник</th><th>Коментар</th><th>Хто</th></tr></thead>
+    {% for m in rows %}
+    <tr>
+      <td class="small text-muted text-nowrap">{{ m.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+      <td>{{ MOVE_TYPES[m.type] }}</td><td>{{ m.resource }}</td><td class="small">{{ m.warehouse }}</td>
+      <td class="num {{ 'text-success' if m.quantity > 0 else 'text-danger' }}">{{ '%+g'|format(m.quantity|float) }} {{ m.unit }}</td>
+      <td class="small">{{ m.supplier or '' }}</td>
+      <td class="small">{{ m.comment or '' }}</td><td class="small">{{ m.username or '' }}</td>
+    </tr>
+    {% else %}<tr><td colspan="8" class="text-muted">Записів немає.</td></tr>{% endfor %}
+  </table>
+  </div>
+</div>
+{% else %}
+<p class="text-muted small">Хто, що й коли змінив у довідниках, рецептах і користувачах. Записи додають тригери бази даних; змінити чи видалити їх неможливо.</p>
+<div class="card p-3">
+  <div class="table-responsive">
+  <table class="table table-sm table-hover mb-0">
+    <thead><tr><th>Час</th><th>Хто</th><th>Дія</th><th>Об'єкт</th><th>Назва / деталі</th></tr></thead>
+    {% for a in rows %}
+    <tr class="{{ 'table-danger' if a.action == 'FAIL' }}">
+      <td class="small text-muted text-nowrap">{{ a.changed_at.strftime('%d.%m.%Y %H:%M:%S') }}</td>
+      <td>{{ a.username }}</td>
+      <td>{{ AUDIT_ACTIONS.get(a.action, a.action) }}</td>
+      <td class="small">{{ AUDIT_TABLES.get(a.table_name, a.table_name) }} <span class="text-muted">#{{ a.row_key }}</span></td>
+      <td class="small">{{ a.what }}</td>
+    </tr>
+    {% else %}<tr><td colspan="5" class="text-muted">Змін ще не було.</td></tr>{% endfor %}
+  </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

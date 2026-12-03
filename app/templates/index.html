@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block content %}
+<div class="page-head">
+  <h3>{% for d in all_domains if d.id == domain_id %}{{ d.name }}{% endfor %}</h3>
+  <div class="d-flex flex-wrap gap-2">
+    {% if can('orders') %}
+    <form method="post" action="{{ url_for('orders_new') }}"><button class="btn btn-primary">Новий кошик</button></form>
+    {% endif %}
+    {% if can('stock_in') %}<a href="{{ url_for('stock') }}?move=1" class="btn btn-outline-primary">Записати надходження</a>{% endif %}
+    {% if editing() %}<a href="{{ url_for('recipes_new') }}" class="btn btn-outline-secondary">Новий рецепт</a>{% endif %}
+  </div>
+</div>
+
+<div class="card px-3 py-2 mb-3">
+  <div class="d-flex flex-wrap gap-4 justify-content-between">
+    {% set tiles = [('Ресурсів', stats.resources, url_for('resources')),
+                    ('Рецептів', stats.recipes, url_for('recipes')),
+                    ('Можливих зараз', stats.possible, url_for('recipes', only='possible')),
+                    ('Складів', stats.warehouses, url_for('stock'))] %}
+    {% if can('orders') %}{% set tiles = tiles + [('Відкритих кошиків', stats.carts, url_for('orders'))] %}{% endif %}
+    {% for label, val, link in tiles %}
+    <a href="{{ link }}" class="text-decoration-none text-body">
+      <span class="stat">{{ val }}</span> <span class="text-muted small">{{ label }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6 d-flex flex-column gap-3">
+    {% if can('orders') %}
+    <div class="card p-3">
+      <h6 class="text-muted text-uppercase small mb-2">{{ 'Мої кошики' if g.user.role == 'user' else 'Відкриті кошики' }}</h6>
+      {% if carts %}
+      <table class="table table-sm mb-0">
+        {% for c in carts %}<tr><td><a href="{{ url_for('orders_view', id=c.id) }}">#{{ c.id }} {{ c.name }}</a></td>
+          {% if g.user.role != 'user' %}<td class="small text-muted">{{ c.username or '' }}</td>{% endif %}
+          <td class="num">{{ c.total|num }} од.</td></tr>{% endfor %}
+      </table>
+      {% else %}<p class="text-muted mb-0 small">Відкритих кошиків немає.</p>{% endif %}
+    </div>
+    {% endif %}
+    <div class="card p-3">
+      <h6 class="text-muted text-uppercase small mb-2">Можна зробити зараз</h6>
+      {% if possible %}
+      <table class="table table-sm mb-0">
+        {% for p in possible %}<tr><td>{{ p.name }}</td><td class="num">до {{ p.can }}</td></tr>{% endfor %}
+      </table>
+      {% else %}<p class="text-muted mb-0 small">Жоден рецепт зараз неможливий — бракує матеріалів.</p>{% endif %}
+    </div>
+  </div>
+  <div class="col-lg-6 d-flex flex-column gap-3">
+    <div class="card p-3">
+      <h6 class="text-muted text-uppercase small mb-2">Нижче мінімального залишку</h6>
+      {% if low %}
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Ресурс</th><th>Склад</th><th class="num">Є / мін.</th><th class="num">Складн.</th></tr></thead>
+        {% for l in low %}<tr class="table-warning"><td>{{ l.resource }}</td><td class="small">{{ l.warehouse }}</td>
+          <td class="num">{{ l.quantity|num }} / {{ l.min_quantity|num }}</td>
+          <td class="num">{{ ui.diff(l.difficulty, l.lots_info) }}</td></tr>{% endfor %}
+      </table>
+      {% else %}<p class="text-muted mb-0 small">Усі залишки в нормі.</p>{% endif %}
+    </div>
+    {% if can('journal') %}
+    <div class="card p-3">
+      <div class="d-flex justify-content-between align-items-baseline mb-2">
+        <h6 class="text-muted text-uppercase small mb-0">Останній рух</h6>
+        <a href="{{ url_for('movements') }}" class="small">Увесь журнал →</a>
+      </div>
+      {% if moves %}
+      <table class="table table-sm mb-0">
+        {% for m in moves %}<tr><td class="small text-muted text-nowrap">{{ m.created_at.strftime('%d.%m %H:%M') }}</td>
+          <td>{{ m.resource }}</td><td class="small text-muted">{{ MOVE_TYPES[m.type] }}</td>
+          <td class="num {{ 'text-success' if m.quantity > 0 else 'text-danger' }}">{{ '%+g'|format(m.quantity|float) }}</td></tr>{% endfor %}
+      </table>
+      {% else %}<p class="text-muted mb-0 small">Рухів ще не було.</p>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

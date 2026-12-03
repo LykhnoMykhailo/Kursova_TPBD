@@ -1,0 +1,156 @@
+{% extends 'base.html' %}
+{% import '_ui.html' as ui %}
+{% block content %}
+<div class="page-head">
+  <h3>Склади та залишки</h3>
+  <div class="d-flex gap-2">
+    {% if can('stock_in') and whs %}{{ ui.modal_btn('mv', 'Рух ресурсів' if can('stock_manage') else 'Записати надходження') }}{% endif %}
+    {% if can('stock_manage') %}{{ ui.modal_btn('wh-new', '+ Склад', 'btn-outline-secondary') }}{% endif %}
+  </div>
+</div>
+
+{% if not whs %}<div class="card p-3 text-muted">Складів ще немає.</div>{% endif %}
+<div class="row g-3">
+  {% for w in whs %}
+  <div class="{{ 'col-xl-6' if whs|length > 1 else 'col-12' }}">
+    <div class="card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <h5 class="mb-0">{{ w.name }}</h5>
+          {% if w.address %}<div class="small text-muted">{{ w.address }}</div>{% endif %}
+        </div>
+        {% if can('delete') %}
+        <form method="post" action="{{ url_for('stock_wh_delete', id=w.id) }}" onsubmit="return confirm('Видалити склад «{{ w.name }}»?')">
+          <button class="btn btn-sm btn-link text-danger p-0" title="Видалити склад">Видалити</button></form>
+        {% endif %}
+      </div>
+      <table class="table table-sm mt-2 mb-0">
+        <thead><tr><th>Ресурс</th><th class="num" title="Найменша складність серед партій, що лишились — ці екземпляри підуть у роботу першими">Складн.</th><th class="num">Залишок</th><th class="num" style="width: 110px">Мінімум</th></tr></thead>
+        {% for i in by_wh[w.id] %}
+        {% set lots_here = by_lot.get((w.id, i.resource_id), []) %}
+        {% set gid = 'lots-' ~ w.id ~ '-' ~ i.resource_id %}
+        <tr class="{{ 'table-warning' if i.below_min }}">
+          <td class="fw-semibold">
+            {% if lots_here %}
+            <button type="button" class="btn btn-link p-0 text-body text-decoration-none fw-semibold lot-toggle"
+                    data-target="{{ gid }}" aria-expanded="false" aria-controls="{{ gid }}">
+              <span class="lot-caret d-inline-block" style="width: 1em">▸</span>{{ i.name }}
+            </button>
+            <span class="small text-muted fw-normal">· {{ lots_here|length }} пост.</span>
+            {% else %}<span class="d-inline-block" style="width: 1em"></span>{{ i.name }}{% endif %}
+          </td>
+          <td class="num">{{ ui.diff(i.cur_difficulty) }}</td>
+          <td class="num fw-semibold">{{ i.quantity|num }} {{ i.unit }}</td>
+          <td class="num">
+            {% if can('stock_manage') %}
+            <form method="post" action="{{ url_for('stock_min') }}">
+              <input type="hidden" name="warehouse_id" value="{{ w.id }}"><input type="hidden" name="resource_id" value="{{ i.resource_id }}">
+              <input name="min_quantity" value="{{ i.min_quantity|num }}" class="form-control form-control-sm text-end"
+                     inputmode="decimal" aria-label="Мінімум для {{ i.name }}" title="Змініть і натисніть Enter або вийдіть з поля"
+                     onchange="this.form.submit()">
+            </form>
+            {% else %}{{ i.min_quantity|num }}{% endif %}
+          </td>
+        </tr>
+        {% for lt in lots_here %}
+        <tr class="small text-muted {{ gid }}" hidden>
+          <td class="ps-4 border-0 py-0">↳ {{ lt.company }}</td>
+          <td class="num border-0 py-0">{{ ui.diff(lt.difficulty, 'Складність партії від ' ~ lt.company) }}</td>
+          <td class="num border-0 py-0">{{ lt.qty|num }} {{ i.unit }}</td>
+          <td class="border-0 py-0"></td>
+        </tr>
+        {% endfor %}
+        {% else %}<tr><td colspan="4" class="text-muted">Порожньо.</td></tr>{% endfor %}
+      </table>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if can('stock_in') and whs %}
+{% call ui.modal('mv', 'Рух ресурсів' if can('stock_manage') else 'Надходження на склад', url_for('stock_move'), 'Записати', 'modal-lg') %}
+  <div class="row g-2 mb-2">
+    {% if types|length > 1 %}
+    <div class="col-md-4"><label class="form-label small" for="mv-type">Вид руху</label>
+      <select name="type" id="mv-type" class="form-select">
+        {% for k, l in types.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>
+    {% else %}<input type="hidden" name="type" id="mv-type" value="income">{% endif %}
+    <div class="col-md-4"><label class="form-label small" for="mv-wh">Склад</label>
+      <select name="warehouse_id" id="mv-wh" class="form-select">
+        {% for w in whs %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-4" id="mv-sup-box"><label class="form-label small" for="mv-sup">Компанія-постачальник</label>
+      <select name="supplier_id" id="mv-sup" class="form-select">
+        <option value="">— оберіть компанію —</option>
+        {% for s in sups %}<option value="{{ s.id }}" data-res="{{ s.res_ids }}">{{ s.name }}</option>{% endfor %}</select></div>
+  </div>
+  <label class="form-label small mb-1">Позиції</label>
+  <div id="mv-rows" class="d-flex flex-column gap-2">
+    <div class="d-flex gap-2 mv-row">
+      <select name="resource_id" class="form-select" aria-label="Ресурс">
+        <option value="">— ресурс —</option>
+        {% for r in res %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}</select>
+      <input name="quantity" class="form-control" style="max-width: 120px" placeholder="К-сть" inputmode="decimal" aria-label="Кількість">
+      <button type="button" class="btn btn-outline-secondary mv-del" aria-label="Прибрати рядок">×</button>
+    </div>
+  </div>
+  <button type="button" id="mv-add" class="btn btn-sm btn-link px-0 mt-1">+ ще позиція</button>
+  <input name="comment" class="form-control mt-2" placeholder="Коментар (накладна, причина списання…)" aria-label="Коментар">
+  <div class="form-text" id="mv-hint"></div>
+{% endcall %}
+{% endif %}
+
+{% if can('stock_manage') %}
+{% call ui.modal('wh-new', 'Новий склад', url_for('stock_wh_add'), 'Додати') %}
+  <label class="form-label" for="wh-name">Назва</label>
+  <input id="wh-name" name="name" class="form-control mb-2" placeholder="Комора, скриня, майданчик…" required>
+  <label class="form-label" for="wh-addr">Адреса або розташування</label>
+  <input id="wh-addr" name="address" class="form-control">
+{% endcall %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+// розгортання списку постачальників під ресурсом
+document.querySelectorAll('.lot-toggle').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', open);
+    btn.querySelector('.lot-caret').textContent = open ? '▾' : '▸';
+    document.querySelectorAll('tr.' + btn.dataset.target).forEach(tr => tr.hidden = !open);
+  });
+});
+(function () {
+  const rows = document.getElementById('mv-rows');
+  if (!rows) return;
+  const type = document.getElementById('mv-type'), sup = document.getElementById('mv-sup'),
+        supBox = document.getElementById('mv-sup-box'), hint = document.getElementById('mv-hint');
+  const hints = {
+    income: 'Надходження: кожна позиція стає партією зі складністю з пропозиції компанії. Позиції, яких компанія не постачає, відхиляються, решта приймається.',
+    consume: 'Витрата: усі позиції записуються разом або жодна.',
+    writeoff: 'Списання: усі позиції записуються разом або жодна.',
+    adjust: 'Коригування: кількість зі знаком (+ або −), як введено.'
+  };
+  function update() {
+    const income = type.value === 'income';
+    supBox.hidden = !income;
+    sup.required = income;                 // надходження — лише від компанії
+    if (!income) sup.value = '';
+    hint.textContent = hints[type.value] || '';
+  }
+  if (type.tagName === 'SELECT') type.addEventListener('change', update);
+  update();
+  document.getElementById('mv-add').addEventListener('click', function () {
+    const row = rows.querySelector('.mv-row').cloneNode(true);
+    row.querySelectorAll('select, input').forEach(el => el.value = '');
+    rows.appendChild(row);
+  });
+  rows.addEventListener('click', function (e) {
+    if (e.target.classList.contains('mv-del') && rows.children.length > 1) e.target.closest('.mv-row').remove();
+  });
+  if (new URLSearchParams(location.search).has('move')) {
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('mv')).show();
+  }
+})();
+</script>
+{% endblock %}

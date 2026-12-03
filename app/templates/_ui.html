@@ -1,0 +1,34 @@
+{# Спільні елементи інтерфейсу #}
+
+{# Кнопка, що відкриває спливаюче вікно #}
+{% macro modal_btn(id, label, cls='btn-primary') -%}
+<button type="button" class="btn {{ cls }}" data-bs-toggle="modal" data-bs-target="#{{ id }}">{{ label }}</button>
+{%- endmacro %}
+
+{# Спливаюче вікно з формою: тіло передається через {% call %} #}
+{% macro modal(id, title, action, submit='Зберегти', size='') -%}
+<div class="modal fade" id="{{ id }}" tabindex="-1" aria-labelledby="{{ id }}-t" aria-hidden="true">
+  <div class="modal-dialog {{ size }}">
+    <form class="modal-content" method="post" action="{{ action }}">
+      <div class="modal-header">
+        <h5 class="modal-title" id="{{ id }}-t">{{ title }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрити"></button>
+      </div>
+      <div class="modal-body">{{ caller() }}</div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Скасувати</button>
+        <button class="btn btn-primary">{{ submit }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{%- endmacro %}
+
+{# Позначка складності здобуття; None — невідомо (немає компанії-постачальника) #}
+{% macro diff(d, title='') -%}
+{% if d is none -%}
+<span class="text-muted" title="{{ title or 'Немає на складі (або партії без компанії)' }}">—</span>
+{%- else -%}
+<span class="badge diff {{ d|diffcls }}" title="{{ title or 'Складність здобуття (1–10)' }}">{{ d }}</span>
+{%- endif %}
+{%- endmacro %}
